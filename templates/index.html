@@ -5,6 +5,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sahara - Social Aid Platform</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* Payment Gateway Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.65);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .payment-box {
+            background: #fff;
+            width: 360px;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            animation: popIn 0.25s ease;
+        }
+        @keyframes popIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .payment-header {
+            background: #1a252f;
+            color: white;
+            padding: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .payment-body {
+            padding: 20px;
+        }
+        .method-btn {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #ddd;
+            background: #f9f9f9;
+            color: #333;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .method-btn:hover, .method-btn.active {
+            border-color: #27ae60;
+            background: #eafaf1;
+        }
+        .badge-txn {
+            background: #ecf0f1;
+            color: #2c3e50;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-family: monospace;
+        }
+    </style>
 </head>
 <body>
     <header>
@@ -21,12 +81,13 @@
     <main class="container">
         <!-- Donation Form -->
         <section class="card">
-            <h2>Contribute for Help (Test Mode)</h2>
-            <form action="/donate" method="POST">
-                <input type="text" name="name" placeholder="Your Name" required>
-                <input type="number" name="amount" placeholder="Amount (in ₹)" required>
+            <h2>Contribute for Help (Payment Gateway)</h2>
+            <form id="donationForm" action="/donate" method="POST">
+                <input type="text" id="donorName" name="name" placeholder="Your Name" required>
+                <input type="number" id="donorAmount" name="amount" placeholder="Amount (in ₹)" min="1" required>
                 <input type="text" name="message" placeholder="Message (e.g., For food or blankets)">
-                <button type="submit">Send Contribution</button>
+                <input type="hidden" id="paymentMethodInput" name="payment_method" value="UPI">
+                <button type="button" onclick="openPaymentModal()">Proceed to Pay (Test Mode)</button>
             </form>
         </section>
 
@@ -44,6 +105,29 @@
             </form>
         </section>
     </main>
+
+    <!-- Payment Checkout Modal -->
+    <div id="paymentModal" class="modal-overlay">
+        <div class="payment-box">
+            <div class="payment-header">
+                <div>
+                    <strong style="font-size: 18px;">Sahara Pay</strong>
+                    <div style="font-size: 12px; color: #2ecc71;">TEST MODE • 100% Secure</div>
+                </div>
+                <span style="cursor:pointer; font-size: 20px;" onclick="closePaymentModal()">&times;</span>
+            </div>
+            <div class="payment-body">
+                <p style="margin-top: 0; font-size: 15px;">Paying: <strong id="displayAmount" style="color: #27ae60; font-size: 18px;">₹0</strong></p>
+                <p style="font-size: 13px; color: #666; margin-bottom: 10px;">Select Payment Method:</p>
+                
+                <button type="button" class="method-btn active" onclick="selectMethod(this, 'UPI')">📱 UPI (GPay / PhonePe / Paytm)</button>
+                <button type="button" class="method-btn" onclick="selectMethod(this, 'Debit/Credit Card')">💳 Debit / Credit Card</button>
+                <button type="button" class="method-btn" onclick="selectMethod(this, 'Net Banking')">🏦 Net Banking</button>
+
+                <button type="button" id="confirmPayBtn" onclick="processPayment()" style="margin-top: 15px; background: #27ae60;">Pay Now</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Ground Impact Proof Gallery -->
     <section class="container">
@@ -69,7 +153,11 @@
             <h3>Recent Donors</h3>
             <ul>
                 {% for d in donations %}
-                    <li><strong>{{ d.name }}</strong> contributed ₹{{ d.amount }} - <em>"{{ d.message }}"</em></li>
+                    <li>
+                        <strong>{{ d.name }}</strong> contributed ₹{{ d.amount }} via <strong>{{ d.payment_method }}</strong>
+                        <span class="badge-txn">{{ d.txn_id }}</span><br>
+                        <em style="color: #555; font-size: 14px;">"{{ d.message }}"</em>
+                    </li>
                 {% endfor %}
             </ul>
         </div>
@@ -85,5 +173,37 @@
             </ul>
         </div>
     </section>
+
+    <script>
+        function openPaymentModal() {
+            const name = document.getElementById('donorName').value.trim();
+            const amount = document.getElementById('donorAmount').value.trim();
+            if (!name || !amount || amount <= 0) {
+                alert("Please enter your name and a valid amount first.");
+                return;
+            }
+            document.getElementById('displayAmount').innerText = "₹" + amount;
+            document.getElementById('paymentModal').style.display = "flex";
+        }
+
+        function closePaymentModal() {
+            document.getElementById('paymentModal').style.display = "none";
+        }
+
+        function selectMethod(btn, method) {
+            document.querySelectorAll('.method-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('paymentMethodInput').value = method;
+        }
+
+        function processPayment() {
+            const btn = document.getElementById('confirmPayBtn');
+            btn.innerText = "Processing Payment...";
+            btn.disabled = true;
+            setTimeout(() => {
+                document.getElementById('donationForm').submit();
+            }, 1000);
+        }
+    </script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import random
 from flask import Flask, render_template, request, redirect, session
 from werkzeug.utils import secure_filename
 
@@ -20,7 +21,9 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             amount INTEGER NOT NULL,
-            message TEXT
+            message TEXT,
+            payment_method TEXT DEFAULT 'UPI (Test)',
+            txn_id TEXT DEFAULT 'TXN10001'
         )
     ''')
     
@@ -41,12 +44,19 @@ def init_db():
         )
     ''')
     
+    # Safely add new columns if upgrading from Day 3 database
+    try:
+        cursor.execute("ALTER TABLE donations ADD COLUMN payment_method TEXT DEFAULT 'UPI (Test)'")
+        cursor.execute("ALTER TABLE donations ADD COLUMN txn_id TEXT DEFAULT 'TXN10001'")
+    except sqlite3.OperationalError:
+        pass
+
     cursor.execute("SELECT COUNT(*) FROM donations")
     if cursor.fetchone()[0] == 0:
-        cursor.execute("INSERT INTO donations (name, amount, message) VALUES (?, ?, ?)", 
-                       ("Rahul Sharma", 500, "For blanket distribution"))
-        cursor.execute("INSERT INTO donations (name, amount, message) VALUES (?, ?, ?)", 
-                       ("Priya Verma", 200, "For food packets"))
+        cursor.execute("INSERT INTO donations (name, amount, message, payment_method, txn_id) VALUES (?, ?, ?, ?, ?)", 
+                       ("Rahul Sharma", 500, "For blanket distribution", "UPI", "PAY_982341"))
+        cursor.execute("INSERT INTO donations (name, amount, message, payment_method, txn_id) VALUES (?, ?, ?, ?, ?)", 
+                       ("Priya Verma", 200, "For food packets", "Card", "PAY_982342"))
         
     conn.commit()
     conn.close()
@@ -79,12 +89,14 @@ def donate():
     name = request.form.get('name')
     amount = request.form.get('amount')
     message = request.form.get('message')
+    payment_method = request.form.get('payment_method', 'UPI')
+    txn_id = f"PAY_{random.randint(100000, 999999)}"
     
     if name and amount:
         conn = sqlite3.connect(DB_NAME)
         cursor = conn.cursor()
-        cursor.execute("INSERT INTO donations (name, amount, message) VALUES (?, ?, ?)", 
-                       (name, int(amount), message))
+        cursor.execute("INSERT INTO donations (name, amount, message, payment_method, txn_id) VALUES (?, ?, ?, ?, ?)", 
+                       (name, int(amount), message, payment_method, txn_id))
         conn.commit()
         conn.close()
     return redirect('/')
