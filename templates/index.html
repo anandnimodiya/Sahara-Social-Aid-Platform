@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sahara - Social Aid Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>Sahara</h1>
+        <p>A small step to help homeless and underprivileged people on the streets</p>
+        <div class="stats-box">
+            <h3>Total Funds Raised (Demo): ₹{{ total }}</h3>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Donation Form -->
+        <section class="card">
+            <h2>Contribute for Help (Test Mode)</h2>
+            <form action="/donate" method="POST">
+                <input type="text" name="name" placeholder="Your Name" required>
+                <input type="number" name="amount" placeholder="Amount (in ₹)" required>
+                <input type="text" name="message" placeholder="Message (e.g., For food or blankets)">
+                <button type="submit">Send Contribution</button>
+            </form>
+        </section>
+
+        <!-- Location Reporting Form -->
+        <section class="card">
+            <h2>Report Someone in Need</h2>
+            <form action="/report_need" method="POST">
+                <input type="text" name="location" placeholder="Address or Landmark (e.g., Near Railway Station)" required>
+                <select name="need_type">
+                    <option value="Food">Food</option>
+                    <option value="Blankets / Clothes">Blankets / Clothes</option>
+                    <option value="Medical Help">Medical Help</option>
+                </select>
+                <button type="submit" class="btn-secondary">Submit Location</button>
+            </form>
+        </section>
+    </main>
+
+    <!-- Live Updates Section -->
+    <section class="updates container">
+        <div class="card">
+            <h3>Recent Donors</h3>
+            <ul>
+                {% for d in donations %}
+                    <li><strong>{{ d.name }}</strong> contributed ₹{{ d.amount }} - <em>"{{ d.message }}"</em></li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div class="card">
+            <h3>Locations Needing Help</h3>
+            <ul>
+                {% for r in requests %}
+                    <li><strong>{{ r.location }}</strong> - Requirement: {{ r.need_type }}</li>
+                {% else %}
+                    <li>No new requests at the moment.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+</body>
+</html>
