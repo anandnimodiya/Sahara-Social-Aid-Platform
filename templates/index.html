@@ -13,6 +13,9 @@
         <div class="stats-box">
             <h3>Total Funds Raised (Demo): ₹{{ total }}</h3>
         </div>
+        <div style="margin-top: 12px;">
+            <a href="/admin" style="color: #ecf0f1; font-size: 14px;">Admin Login</a>
+        </div>
     </header>
 
     <main class="container">
@@ -41,6 +44,24 @@
             </form>
         </section>
     </main>
+
+    <!-- Ground Impact Proof Gallery -->
+    <section class="container">
+        <div class="card" style="flex: 1 1 100%;">
+            <h2>Live Ground Impact (Transparency Gallery)</h2>
+            <div style="display: flex; flex-wrap: wrap; gap: 20px; margin-top: 15px;">
+                {% for p in proofs %}
+                    <div style="border: 1px solid #ddd; border-radius: 8px; padding: 12px; width: 280px;">
+                        <img src="{{ url_for('static', filename='uploads/' + p.image_filename) }}" alt="Proof" style="width: 100%; height: 180px; object-fit: cover; border-radius: 5px;">
+                        <h4 style="margin: 10px 0 5px;">{{ p.title }}</h4>
+                        <p style="font-size: 14px; color: #555; margin: 0;">{{ p.description }}</p>
+                    </div>
+                {% else %}
+                    <p>No impact photos uploaded yet. Admin can upload updates from the Admin Panel.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
 
     <!-- Live Updates Section -->
     <section class="updates container">

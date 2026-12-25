@@ -1,15 +1,20 @@
+import os
 import sqlite3
-from flask import Flask, render_template, request, redirect
+from flask import Flask, render_template, request, redirect, session
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
+app.secret_key = "sahara_secret_key_for_session"
 DB_NAME = "sahara.db"
+UPLOAD_FOLDER = "static/uploads"
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
-# Function to create database tables automatically
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
 def init_db():
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     
-    # Table for storing donations
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS donations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -19,7 +24,6 @@ def init_db():
         )
     ''')
     
-    # Table for storing help location requests
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS help_requests (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,7 +32,15 @@ def init_db():
         )
     ''')
     
-    # Insert initial sample records only if the table is completely empty
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS proof_gallery (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            image_filename TEXT NOT NULL
+        )
+    ''')
+    
     cursor.execute("SELECT COUNT(*) FROM donations")
     if cursor.fetchone()[0] == 0:
         cursor.execute("INSERT INTO donations (name, amount, message) VALUES (?, ?, ?)", 
@@ -39,7 +51,6 @@ def init_db():
     conn.commit()
     conn.close()
 
-# Initialize the database when the app starts
 init_db()
 
 @app.route('/')
@@ -48,20 +59,20 @@ def home():
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     
-    # Fetch all donations (latest first)
     cursor.execute("SELECT * FROM donations ORDER BY id DESC")
     donations_list = cursor.fetchall()
     
-    # Calculate total funds raised directly from database
     cursor.execute("SELECT SUM(amount) FROM donations")
     total_amount = cursor.fetchone()[0] or 0
     
-    # Fetch all help requests (latest first)
     cursor.execute("SELECT * FROM help_requests ORDER BY id DESC")
     requests_list = cursor.fetchall()
+
+    cursor.execute("SELECT * FROM proof_gallery ORDER BY id DESC")
+    proofs_list = cursor.fetchall()
     
     conn.close()
-    return render_template('index.html', donations=donations_list, total=total_amount, requests=requests_list)
+    return render_template('index.html', donations=donations_list, total=total_amount, requests=requests_list, proofs=proofs_list)
 
 @app.route('/donate', methods=['POST'])
 def donate():
@@ -76,7 +87,6 @@ def donate():
                        (name, int(amount), message))
         conn.commit()
         conn.close()
-        
     return redirect('/')
 
 @app.route('/report_need', methods=['POST'])
@@ -91,7 +101,45 @@ def report_need():
                        (location, need_type))
         conn.commit()
         conn.close()
+    return redirect('/')
+
+@app.route('/admin', methods=['GET', 'POST'])
+def admin():
+    error = None
+    if request.method == 'POST' and 'password' in request.form:
+        if request.form['password'] == 'admin123':
+            session['admin_logged_in'] = True
+            return redirect('/admin')
+        else:
+            error = "Wrong Password! Try again."
+            
+    return render_template('admin.html', logged_in=session.get('admin_logged_in'), error=error)
+
+@app.route('/upload_proof', methods=['POST'])
+def upload_proof():
+    if not session.get('admin_logged_in'):
+        return redirect('/admin')
         
+    title = request.form.get('title')
+    description = request.form.get('description')
+    photo = request.files.get('photo')
+    
+    if title and description and photo and photo.filename != '':
+        filename = secure_filename(photo.filename)
+        photo.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+        
+        conn = sqlite3.connect(DB_NAME)
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO proof_gallery (title, description, image_filename) VALUES (?, ?, ?)",
+                       (title, description, filename))
+        conn.commit()
+        conn.close()
+        
+    return redirect('/')
+
+@app.route('/logout')
+def logout():
+    session.pop('admin_logged_in', None)
     return redirect('/')
 
 if __name__ == '__main__':

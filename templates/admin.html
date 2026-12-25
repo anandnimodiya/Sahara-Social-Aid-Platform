@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Sahara</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>Sahara - Admin Control Panel</h1>
+        <p><a href="/" style="color: #2ecc71; text-decoration: none;">← Back to Home Page</a></p>
+    </header>
+
+    <main class="container">
+        {% if not logged_in %}
+            <section class="card" style="max-width: 400px;">
+                <h2>Admin Login</h2>
+                {% if error %}
+                    <p style="color: red;">{{ error }}</p>
+                {% endif %}
+                <form action="/admin" method="POST">
+                    <input type="password" name="password" placeholder="Enter Admin Password" required>
+                    <button type="submit">Login</button>
+                </form>
+            </section>
+        {% else %}
+            <section class="card">
+                <h2>Upload Ground Impact Proof</h2>
+                <p>Upload photos of food, blankets, or medical aid distributed to show transparency to donors.</p>
+                <form action="/upload_proof" method="POST" enctype="multipart/form-data">
+                    <input type="text" name="title" placeholder="Title (e.g., Blanket Drive near Railway Station)" required>
+                    <input type="text" name="description" placeholder="Short description of the help provided" required>
+                    <input type="file" name="photo" accept="image/*" required>
+                    <button type="submit">Upload Proof to Website</button>
+                </form>
+                <br>
+                <a href="/logout"><button class="btn-secondary">Logout</button></a>
+            </section>
+        {% endif %}
+    </main>
+</body>
+</html>
